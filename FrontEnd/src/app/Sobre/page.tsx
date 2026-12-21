@@ -1,90 +1,84 @@
-"use client";
+import Link from "next/link";
+import { Code2, Database, GraduationCap, Lightbulb, Rocket, ShieldCheck, Target } from "lucide-react";
+import Pagina from "../components/Pagina";
+import { CabecalhoPagina } from "../components/ui";
 
-import Navbar from "../components/Navbar";
-import Footer from "../components/Footer";
+const VALORES = [
+  { Icone: Rocket, titulo: "Eficiência", texto: "Processos rápidos, interface direta e informação clara para decidir." },
+  { Icone: ShieldCheck, titulo: "Confiabilidade", texto: "Dados protegidos, regras que impedem erros e histórico de alterações." },
+  { Icone: Lightbulb, titulo: "Inteligência", texto: "Análises que transformam movimentações em decisões de compra." },
+];
+
+const TECNOLOGIAS = [
+  ["Front-end", "Next.js 16, React 19, TypeScript, Tailwind CSS, Recharts"],
+  ["Back-end", "Node.js, Express, autenticação JWT em cookie seguro"],
+  ["Banco de dados", "SQLite (relacional, com chaves estrangeiras e transações)"],
+  ["Segurança", "bcrypt, Helmet, limite de tentativas, CSP, papéis de acesso"],
+];
 
 export default function SobrePage() {
   return (
-    <div className="flex flex-col min-h-screen font-[Cambria] bg-gray-100">
-      <Navbar />
+    <Pagina largura="max-w-5xl">
+      <CabecalhoPagina titulo="Sobre o NexGestor" subtitulo="Um sistema de controle de estoque para micro e pequenas empresas" />
 
-      {/* HERO */}
-      <section className="bg-violet-800 text-white py-20 px-6 text-center shadow-lg">
-        <h1 className="text-4xl md:text-5xl font-bold mb-4">Sobre o NexGestor</h1>
-        <p className="text-lg md:text-xl text-gray-200 max-w-2xl mx-auto">
-          Uma solução moderna e eficiente para o controle de estoque de pequenas empresas.
-        </p>
-      </section>
-
-      {/* CONTEÚDO PRINCIPAL */}
-      <main className="flex-grow px-6 py-16 max-w-5xl mx-auto space-y-16">
-
-        {/* MISSÃO */}
-        <section className="bg-white p-8 rounded-2xl shadow-xl border">
-          <h2 className="text-3xl font-bold text-violet-800 mb-4">Nossa Missão</h2>
-          <p className="text-gray-700 leading-relaxed text-lg">
-            O NexGestor nasceu com o objetivo de trazer praticidade e eficiência 
-            para pequenas empresas que desejam melhorar seu controle de estoque. 
-            Com uma interface simples e um sistema robusto, ajudamos negócios a 
-            evitar perdas, organizar produtos e tomar decisões mais seguras.
+      <div className="space-y-6">
+        <section className="cartao p-6 sm:p-8">
+          <div className="flex items-center gap-2 text-destaque-texto"><Target className="h-5 w-5" /><h2 className="font-semibold">O problema</h2></div>
+          <p className="mt-3 leading-relaxed text-texto">
+            Muitos pequenos negócios controlam o estoque em cadernos ou planilhas. Isso gera falta de produtos na
+            hora da venda, compras em excesso, dinheiro parado em mercadoria que não gira e nenhuma visão clara do
+            que acontece no dia a dia.
+          </p>
+          <p className="mt-3 leading-relaxed text-texto">
+            O NexGestor centraliza produtos, armazéns e movimentações, calcula o valor do estoque, aponta o que está
+            acabando e sugere quanto comprar com base no ritmo real de vendas.
           </p>
         </section>
 
-        {/* VALORES */}
-        <section className="grid md:grid-cols-3 gap-8">
-          <div className="bg-white p-8 rounded-2xl shadow-lg border">
-            <h3 className="text-xl font-semibold text-violet-700 mb-2">Eficiência</h3>
-            <p className="text-gray-600">
-              Processos rápidos, interface otimizada e informações claras.
+        <section className="grid gap-4 md:grid-cols-3">
+          {VALORES.map(({ Icone, titulo, texto }) => (
+            <div key={titulo} className="cartao p-6">
+              <span className="inline-flex rounded-lg bg-destaque-suave p-2.5 text-destaque-texto"><Icone className="h-5 w-5" /></span>
+              <h3 className="mt-4 font-semibold text-forte">{titulo}</h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-suave">{texto}</p>
+            </div>
+          ))}
+        </section>
+
+        <section className="cartao p-6 sm:p-8">
+          <div className="flex items-center gap-2 text-destaque-texto"><Code2 className="h-5 w-5" /><h2 className="font-semibold">Tecnologias</h2></div>
+          <dl className="mt-4 divide-y divide-borda-suave">
+            {TECNOLOGIAS.map(([area, desc]) => (
+              <div key={area} className="grid gap-1 py-3 sm:grid-cols-4">
+                <dt className="text-sm font-medium text-forte">{area}</dt>
+                <dd className="text-sm text-suave sm:col-span-3">{desc}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
+        <section className="grid gap-4 md:grid-cols-2">
+          <div className="cartao p-6">
+            <div className="flex items-center gap-2 text-destaque-texto"><GraduationCap className="h-5 w-5" /><h2 className="font-semibold">O projeto</h2></div>
+            <p className="mt-3 text-sm leading-relaxed text-texto">
+              Trabalho de Conclusão de Curso de Engenharia da Computação no Centro Universitário Salesiano de São
+              Paulo (UNISAL), unidade de Lorena.
             </p>
           </div>
-
-          <div className="bg-white p-8 rounded-2xl shadow-lg border">
-            <h3 className="text-xl font-semibold text-violet-700 mb-2">Confiabilidade</h3>
-            <p className="text-gray-600">
-              Dados seguros, operações estáveis e gestão responsável.
-            </p>
-          </div>
-
-          <div className="bg-white p-8 rounded-2xl shadow-lg border">
-            <h3 className="text-xl font-semibold text-violet-700 mb-2">Inovação</h3>
-            <p className="text-gray-600">
-              Evolução constante para acompanhar as necessidades do mercado.
+          <div className="cartao p-6">
+            <div className="flex items-center gap-2 text-destaque-texto"><Database className="h-5 w-5" /><h2 className="font-semibold">Desenvolvedor</h2></div>
+            <p className="mt-3 text-sm leading-relaxed text-texto">
+              Desenvolvido por <strong className="text-forte">Lucas Neves da Silva</strong>, estudante de Engenharia da
+              Computação. O código está disponível no{" "}
+              <a href="https://github.com/Taunt-byte/UNISAL-TCC" target="_blank" rel="noopener noreferrer" className="link">GitHub</a>.
             </p>
           </div>
         </section>
 
-        {/* SOBRE O PROJETO */}
-        <section className="bg-white p-8 rounded-2xl shadow-xl border">
-          <h2 className="text-3xl font-bold text-violet-800 mb-4">O Projeto</h2>
-          <p className="text-gray-700 leading-relaxed text-lg">
-            O NexGestor foi desenvolvido a partir da necessidade real de micro e 
-            pequenos empreendedores que sofrem com a falta de organização em 
-            estoque, dificuldade para registrar entradas e saídas e ausência de 
-            relatórios que auxiliem no planejamento estratégico.
-          </p>
-
-          <p className="text-gray-700 leading-relaxed text-lg mt-4">
-            Nosso sistema oferece funcionalidades essenciais como cadastro de 
-            produtos, acompanhamento de movimentações, alertas de baixo estoque 
-            e relatórios visuais que facilitam a tomada de decisões.
-          </p>
-        </section>
-
-        {/* SOBRE O DESENVOLVEDOR */}
-        <section className="bg-violet-800 text-white p-10 rounded-2xl shadow-xl">
-          <h2 className="text-3xl font-bold mb-4">Sobre o Desenvolvedor</h2>
-          <p className="leading-relaxed text-lg">
-            O sistema foi criado por <strong>Lucas Neves</strong>, desenvolvedor
-            apaixonado por soluções tecnológicas eficientes e acessíveis. 
-            Atualmente atua no desenvolvimento web com foco em sistemas modernos
-            que facilitem o dia a dia das empresas.
-          </p>
-        </section>
-
-      </main>
-
-      <Footer />
-    </div>
+        <div className="text-center">
+          <Link href="/Contato" className="botao-secundario">Fale com a gente</Link>
+        </div>
+      </div>
+    </Pagina>
   );
 }

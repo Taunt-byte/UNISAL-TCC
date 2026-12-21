@@ -1,117 +1,77 @@
 "use client";
 
 import { useState } from "react";
-import toast, { Toaster } from "react-hot-toast";
-import Navbar from "../components/Navbar";
-import Footer from "../components/Footer";
+import { Clock, GraduationCap, MapPin, Send } from "lucide-react";
+import Pagina from "../components/Pagina";
+import { Aviso, CabecalhoPagina } from "../components/ui";
+import { apiFetch } from "../lib/api";
 
 export default function ContatoPage() {
-  const [form, setForm] = useState({
-    nome: "",
-    email: "",
-    mensagem: "",
-  });
-
+  const [form, setForm] = useState({ nome: "", email: "", mensagem: "" });
   const [loading, setLoading] = useState(false);
+  const [aviso, setAviso] = useState<{ tipo: "erro" | "sucesso"; texto: string } | null>(null);
 
-  function handleChange(e: any) {
+  function handleChange(e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) {
     setForm({ ...form, [e.target.name]: e.target.value });
   }
 
-  async function handleSubmit(e: any) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setAviso(null);
     setLoading(true);
-
-    if (!form.nome || !form.email || !form.mensagem) {
-      toast.error("Preencha todos os campos!");
-      setLoading(false);
-      return;
-    }
-
-    const res = await fetch("/api/enviarEmail", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(form),
-    });
-
-    setLoading(false);
-
-    if (res.ok) {
-      toast.success("Mensagem enviada com sucesso!");
+    try {
+      await apiFetch("/contato", { method: "POST", body: JSON.stringify(form) });
+      setAviso({ tipo: "sucesso", texto: "Mensagem enviada! Responderemos o mais rápido possível." });
       setForm({ nome: "", email: "", mensagem: "" });
-    } else {
-      toast.error("Erro ao enviar. Tente novamente.");
+    } catch (err) {
+      setAviso({ tipo: "erro", texto: (err as Error).message });
+    } finally {
+      setLoading(false);
     }
   }
 
   return (
-    <div className="flex flex-col min-h-screen bg-gradient-to-b from-gray-100 to-gray-300">
-      <Navbar />
+    <Pagina largura="max-w-5xl">
+      <CabecalhoPagina titulo="Contato" subtitulo="Dúvidas, sugestões ou interesse no projeto? Mande uma mensagem." />
 
-      {/* CONTEÚDO */}
-      <div className="flex-grow flex items-center justify-center px-4 py-10 ">
-
-        <Toaster />
-
-        <div className="bg-white/90 backdrop-blur-md text-black max-w-xl w-full p-10 rounded-3xl shadow-xl border border-gray-300">
-          
-          <h1 className="text-4xl font-bold text-center mb-4 text-violet-800 drop-shadow-sm">
-            Entre em Contato
-          </h1>
-
-          <p className="text-center mb-8 text-gray-700 text-lg">
-            Preencha o formulário abaixo e retornaremos o mais rápido possível.
-          </p>
-
-          <form className="space-y-6" onSubmit={handleSubmit}>
+      <div className="grid gap-6 lg:grid-cols-3">
+        <form onSubmit={handleSubmit} className="cartao space-y-4 p-6 lg:col-span-2">
+          {aviso && <Aviso tipo={aviso.tipo}>{aviso.texto}</Aviso>}
+          <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="block mb-1 font-semibold text-gray-800">Nome</label>
-              <input
-                type="text"
-                name="nome"
-                value={form.nome}
-                onChange={handleChange}
-                className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-violet-600 shadow-sm bg-gray-50"
-                placeholder="Digite seu nome"
-              />
+              <label htmlFor="nome" className="rotulo">Nome</label>
+              <input id="nome" name="nome" value={form.nome} onChange={handleChange} className="campo" required maxLength={100} />
             </div>
-
             <div>
-              <label className="block mb-1 font-semibold text-gray-800">E-mail</label>
-              <input
-                type="email"
-                name="email"
-                value={form.email}
-                onChange={handleChange}
-                className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-violet-600 shadow-sm bg-gray-50"
-                placeholder="seuemail@email.com"
-              />
+              <label htmlFor="email" className="rotulo">E-mail</label>
+              <input id="email" name="email" type="email" value={form.email} onChange={handleChange} className="campo" required />
             </div>
+          </div>
+          <div>
+            <label htmlFor="mensagem" className="rotulo">Mensagem</label>
+            <textarea id="mensagem" name="mensagem" rows={6} value={form.mensagem} onChange={handleChange} className="campo resize-none" required maxLength={3000} />
+          </div>
+          <button type="submit" disabled={loading} className="botao-primario">
+            <Send className="h-4 w-4" /> {loading ? "Enviando..." : "Enviar mensagem"}
+          </button>
+        </form>
 
-            <div>
-              <label className="block mb-1 font-semibold text-gray-800">Mensagem</label>
-              <textarea
-                rows={5}
-                name="mensagem"
-                value={form.mensagem}
-                onChange={handleChange}
-                className="w-full px-4 py-3 border rounded-xl resize-none focus:ring-2 focus:ring-violet-600 shadow-sm bg-gray-50"
-                placeholder="Escreva sua mensagem..."
-              ></textarea>
+        <aside className="space-y-4">
+          {[
+            { Icone: MapPin, titulo: "Localização", texto: "Lorena - SP" },
+            { Icone: GraduationCap, titulo: "Instituição", texto: "UNISAL — Centro Universitário Salesiano de São Paulo" },
+            { Icone: Clock, titulo: "Resposta", texto: "Normalmente em até 2 dias úteis" },
+          ].map(({ Icone, titulo, texto }) => (
+            <div key={titulo} className="cartao flex gap-3 p-5">
+              <span className="h-fit rounded-lg bg-destaque-suave p-2 text-destaque-texto"><Icone className="h-5 w-5" /></span>
+              <div>
+                <p className="text-sm font-semibold text-forte">{titulo}</p>
+                <p className="text-sm text-suave">{texto}</p>
+              </div>
             </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full bg-violet-700 text-white py-3 rounded-xl font-bold text-lg hover:bg-violet-800 transition shadow-md disabled:opacity-60"
-            >
-              {loading ? "Enviando..." : "Enviar mensagem"}
-            </button>
-          </form>
-        </div>
+          ))}
+        </aside>
       </div>
-
-      <Footer />
-    </div>
+    </Pagina>
   );
 }

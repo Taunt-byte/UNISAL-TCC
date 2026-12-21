@@ -1,0 +1,19 @@
+# dependências e builds
+node_modules/
+.next/
+out/
+
+# segredos e dados locais (nunca enviar para o GitHub)
+.env
+.env.*
+!.env.example
+!.env.local.example
+*.db
+*.db-shm
+*.db-wal
+BackEnd/data/
+
+# editor e sistema
+.vscode/
+.DS_Store
+Thumbs.db

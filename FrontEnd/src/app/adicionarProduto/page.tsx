@@ -1,199 +1,109 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import Navbar from "../components/Navbar";
-import Footer from "../components/Footer";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { ArrowLeft, PackagePlus } from "lucide-react";
+import Pagina from "../components/Pagina";
+import { Aviso, CabecalhoPagina } from "../components/ui";
+import { apiFetch, formatarMoeda } from "../lib/api";
+import { Armazem } from "../components/types";
 
-export default function AdicionarProduto() {
-  const [form, setForm] = useState({
-    nome: "",
-    quantidade: "",
-    armazem: "",
-    dataChegada: "",
-    custo: "",
-  });
+const VAZIO = { nome: "", quantidade: "", armazem: "", dataChegada: "", custo: "", categoria: "", descricao: "" };
 
-  const [armazens, setArmazens] = useState([]);
-  const [mensagem, setMensagem] = useState("");
+function Formulario() {
+  const [form, setForm] = useState(VAZIO);
+  const [armazens, setArmazens] = useState<Armazem[]>([]);
+  const [aviso, setAviso] = useState<{ tipo: "erro" | "sucesso"; texto: string } | null>(null);
   const [loading, setLoading] = useState(false);
 
-  // ---- Máscara automática de data ----
-  function maskDate(value: string) {
-    value = value.replace(/\D/g, ""); 
-    if (value.length > 2) value = value.replace(/(\d{2})(\d)/, "$1/$2");
-    if (value.length > 5) value = value.replace(/(\d{2})\/(\d{2})(\d)/, "$1/$2/$3");
-    if (value.length > 10) value = value.substring(0, 10);
-    return value;
-  }
-
-  // ---- Inputs ----
-  function handleChange(e: any) {
-    if (e.target.name === "dataChegada") {
-      setForm({ ...form, dataChegada: maskDate(e.target.value) });
-      return;
-    }
-    setForm({ ...form, [e.target.name]: e.target.value });
-  }
-
-  // ---- Armazéns ----
   useEffect(() => {
-    fetch("http://localhost:4000/armazens")
-      .then((res) => res.json())
-      .then((data) => setArmazens(data))
-      .catch(() => setArmazens([]));
+    apiFetch<Armazem[]>("/armazens").then(setArmazens).catch(() => setArmazens([]));
   }, []);
 
-  async function handleSubmit(e: any) {
-  e.preventDefault();
-  setMensagem("");
-  setLoading(true);
+  const mudar = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
+    setForm({ ...form, [e.target.name]: e.target.value });
 
-  // Converte dd/mm/aaaa → aaaa-mm-dd
-  function converterParaISO(data: string) {
-    const [dia, mes, ano] = data.split("/");
-    return `${ano}-${mes}-${dia}`;
-  }
+  const total = (Number(form.custo) || 0) * (Number(form.quantidade) || 0);
 
-  try {
-    const res = await fetch("http://localhost:4000/items", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        nome: form.nome,
-        quantidade: Number(form.quantidade),
-        armazem: form.armazem,
-        dataChegada: converterParaISO(form.dataChegada),
-        custo: Number(form.custo),
-      }),
-    });
-
-    const data = await res.json();
-
-    if (res.ok) {
-      setMensagem("Produto cadastrado com sucesso!");
-      setForm({
-        nome: "",
-        quantidade: "",
-        armazem: "",
-        dataChegada: "",
-        custo: "",
+  async function enviar(e: React.FormEvent) {
+    e.preventDefault();
+    setAviso(null);
+    setLoading(true);
+    try {
+      await apiFetch("/items", {
+        method: "POST",
+        body: JSON.stringify({ ...form, quantidade: Number(form.quantidade), custo: Number(form.custo) || 0 }),
       });
-    } else {
-      setMensagem(data.error || "Erro ao cadastrar produto");
+      setAviso({ tipo: "sucesso", texto: `"${form.nome}" cadastrado com sucesso.` });
+      setForm(VAZIO);
+    } catch (err) {
+      setAviso({ tipo: "erro", texto: (err as Error).message });
+    } finally {
+      setLoading(false);
     }
-  } catch (err) {
-    setMensagem("Erro ao conectar com o servidor");
   }
-
-  setLoading(false);
-}
-
 
   return (
-    <div className="min-h-screen text-white bg-white font-[Cambria]">
+    <>
+      <Link href="/Produtos" className="mb-4 inline-flex items-center gap-1.5 text-sm text-suave hover:text-forte"><ArrowLeft className="h-4 w-4" /> Voltar para produtos</Link>
+      <CabecalhoPagina titulo="Novo produto" subtitulo="A quantidade informada entra no estoque como uma movimentação de entrada" />
 
-      <Navbar />
+      <form onSubmit={enviar} className="cartao space-y-6 p-6 sm:p-8">
+        {aviso && <Aviso tipo={aviso.tipo}>{aviso.texto}</Aviso>}
 
-      <div className="max-w-3xl mx-auto p-6">
-        <h1 className="text-4xl text-black font-bold text-center mb-10">
-          Adicionar Produto
-        </h1>
-
-        <form
-          onSubmit={handleSubmit}
-          className="bg-[#6A0DAD] p-8 rounded-2xl shadow-xl space-y-6 border border-white/20"
-        >
-
-          {/* Nome */}
-          <div>
-            <label className="block mb-1 font-semibold">Nome do Produto</label>
-            <input
-              type="text"
-              name="nome"
-              value={form.nome}
-              onChange={handleChange}
-              required
-              className="w-full p-3 rounded bg-[#3B0066] text-white outline-none border border-white/20"
-            />
+        <div className="grid gap-5 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <label htmlFor="nome" className="rotulo">Nome do produto *</label>
+            <input id="nome" name="nome" value={form.nome} onChange={mudar} required maxLength={120} className="campo" placeholder="Ex.: Teclado mecânico" />
           </div>
-
-          {/* Quantidade */}
           <div>
-            <label className="block mb-1 font-semibold">Quantidade</label>
-            <input
-              type="number"
-              name="quantidade"
-              value={form.quantidade}
-              onChange={handleChange}
-              required
-              className="w-full p-3 rounded bg-[#3B0066] text-white outline-none border border-white/20"
-            />
+            <label htmlFor="quantidade" className="rotulo">Quantidade inicial *</label>
+            <input id="quantidade" name="quantidade" type="number" min={0} step={1} value={form.quantidade} onChange={mudar} required className="campo" />
           </div>
-
-          {/* Armazém */}
           <div>
-            <label className="block mb-1 font-semibold">Armazém</label>
-            <select
-              name="armazem"
-              value={form.armazem}
-              onChange={handleChange}
-              required
-              className="w-full p-3 rounded bg-[#3B0066] text-white outline-none border border-white/20"
-            >
-              <option value="">Selecione um armazém...</option>
-              {armazens.map((a: any) => (
-                <option key={a._id} value={a.nome}>
-                  {a.nome}
-                </option>
-              ))}
+            <label htmlFor="custo" className="rotulo">Custo unitário (R$)</label>
+            <input id="custo" name="custo" type="number" min={0} step="0.01" value={form.custo} onChange={mudar} className="campo" placeholder="0,00" />
+          </div>
+          <div>
+            <label htmlFor="armazem" className="rotulo">Armazém *</label>
+            <select id="armazem" name="armazem" value={form.armazem} onChange={mudar} required className="campo">
+              <option value="">Selecione...</option>
+              {armazens.map((a) => <option key={a._id} value={a.nome}>{a.nome}</option>)}
             </select>
+            {armazens.length === 0 && (
+              <p className="mt-1.5 text-xs text-suave">Nenhum armazém ainda. <Link href="/adicionarArmazem" className="link">Cadastrar armazém</Link></p>
+            )}
           </div>
-
-          {/* Data com máscara */}
           <div>
-            <label className="block mb-1 font-semibold">Data de Chegada</label>
-            <input
-              type="text"
-              name="dataChegada"
-              placeholder="dd/mm/aaaa"
-              value={form.dataChegada}
-              onChange={handleChange}
-              required
-              maxLength={10}
-              className="w-full p-3 rounded bg-[#3B0066] text-white outline-none border border-white/20"
-            />
+            <label htmlFor="dataChegada" className="rotulo">Data de chegada *</label>
+            <input id="dataChegada" name="dataChegada" type="date" value={form.dataChegada} onChange={mudar} required className="campo" />
           </div>
-
-          {/* Custo */}
-          <div>
-            <label className="block mb-1 font-semibold">Custo (R$)</label>
-            <input
-              type="number"
-              name="custo"
-              value={form.custo}
-              onChange={handleChange}
-              step="0.01"
-              className="w-full p-3 rounded bg-[#3B0066] text-white outline-none border border-white/20"
-            />
+          <div className="sm:col-span-2">
+            <label htmlFor="categoria" className="rotulo">Categoria</label>
+            <input id="categoria" name="categoria" value={form.categoria} onChange={mudar} maxLength={80} className="campo" placeholder="Ex.: Periféricos" />
           </div>
+          <div className="sm:col-span-2">
+            <label htmlFor="descricao" className="rotulo">Descrição</label>
+            <textarea id="descricao" name="descricao" rows={3} value={form.descricao} onChange={mudar} maxLength={1000} className="campo resize-none" />
+          </div>
+        </div>
 
-          {/* Mensagem */}
-          {mensagem && (
-            <p className="text-center font-semibold mt-2">{mensagem}</p>
-          )}
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-borda pt-6">
+          <p className="text-sm text-suave">Valor em estoque: <strong className="text-forte">{formatarMoeda(total)}</strong></p>
+          <div className="flex gap-2">
+            <Link href="/Produtos" className="botao-secundario">Cancelar</Link>
+            <button type="submit" disabled={loading} className="botao-primario"><PackagePlus className="h-4 w-4" /> {loading ? "Salvando..." : "Cadastrar produto"}</button>
+          </div>
+        </div>
+      </form>
+    </>
+  );
+}
 
-          {/* Botão */}
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full bg-[#3B0066] py-3 rounded-xl font-bold text-white hover:opacity-80 transition border border-white/20"
-          >
-            {loading ? "Salvando..." : "Cadastrar Produto"}
-          </button>
-        </form>
-      </div>
-
-      <Footer />
-    </div>
+export default function AdicionarProduto() {
+  return (
+    <Pagina protegido largura="max-w-3xl">
+      <Formulario />
+    </Pagina>
   );
 }

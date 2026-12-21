@@ -1,44 +1,28 @@
 {
-  "name": "tcc",
+  "name": "nexgestor-frontend",
   "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack",
-    "build": "next build --turbopack",
+    "build": "next build",
     "start": "next start",
     "lint": "eslint"
   },
   "dependencies": {
-    "@prisma/client": "^6.15.0",
-    "@prisma/extension-accelerate": "^2.0.2",
-    "axios": "^1.13.2",
-    "chart.js": "^4.5.1",
-    "class-variance-authority": "^0.7.1",
-    "clsx": "^2.1.1",
-    "file-saver": "^2.0.5",
-    "framer-motion": "^12.23.24",
     "lucide-react": "^0.553.0",
-    "next": "15.5.2",
-    "papaparse": "^5.5.3",
-    "prisma": "^6.15.0",
-    "react": "19.1.0",
-    "react-chartjs-2": "^5.3.1",
-    "react-dom": "19.1.0",
-    "react-hot-toast": "^2.6.0",
-    "react-icons": "^5.5.0",
-    "recharts": "^3.4.1",
-    "tailwind-merge": "^3.4.0",
-    "zustand": "^5.0.8"
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "recharts": "^3.4.1"
   },
   "devDependencies": {
-    "@eslint/eslintrc": "^3",
-    "@tailwindcss/postcss": "^4",
+    "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^20",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "eslint": "^9",
-    "eslint-config-next": "15.5.2",
-    "tailwindcss": "^4.1.17",
+    "eslint-config-next": "^16.5.3",
+    "tailwindcss": "^4.3.5",
     "typescript": "^5"
   }
 }

@@ -1,1 +1,4 @@
 node_modules
+.env
+# banco de dados local e segredo gerado automaticamente
+data/

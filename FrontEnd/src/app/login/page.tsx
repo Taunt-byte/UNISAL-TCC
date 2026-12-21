@@ -1,92 +1,69 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Navbar from "../components/Navbar";
-import Footer from "../components/Footer";
-import { useAuth } from "../context/AuthContext";
 import Link from "next/link";
+import { LogIn } from "lucide-react";
+import LayoutAuth from "../components/LayoutAuth";
+import { Aviso } from "../components/ui";
+import { useAuth, User } from "../context/AuthContext";
+import { apiFetch } from "../lib/api";
 
 export default function Login() {
   const router = useRouter();
-  const auth = useAuth();
+  const { user, ready, loginUser } = useAuth();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  // Já está logado? Vai direto para o painel
+  useEffect(() => {
+    if (ready && user) router.replace("/EstoquePage");
+  }, [ready, user, router]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
-
+    setLoading(true);
     try {
-      const res = await fetch("http://localhost:4000/auth/login", {
+      const data = await apiFetch<{ user: User }>("/auth/login", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
       });
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
-
-      localStorage.setItem("token", data.token);
-      auth?.loginUser(data.user);
-
+      loginUser(data.user);
       router.push("/EstoquePage");
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <div className="bg-gray-100 min-h-screen text-gray-700">
-      <Navbar />
-
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="bg-white shadow-lg rounded-2xl w-full max-w-md p-8">
-          <h2 className="text-2xl font-bold text-center mb-6">Login</h2>
-
-          {error && <p className="text-red-500 mb-4 text-center">{error}</p>}
-
-          <form onSubmit={handleLogin} className="space-y-5">
-            <input
-              type="email"
-              placeholder="E-mail"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full px-4 py-2 border rounded-lg"
-              required
-            />
-
-            <input
-              type="password"
-              placeholder="Senha"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-4 py-2 border rounded-lg"
-              required
-            />
-
-            <button className="w-full bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700">
-              Entrar
-            </button>
-          </form>
-          <Link
-            href="/reset-password"
-            className="block mt-4 text-center text-blue-600 hover:underline"
-          >
-            Esqueci minha senha
-          </Link>
-          <Link 
-            href="/register"
-            className="block mt-2 text-center text-blue-600 hover:underline"
-          >
-            Criar uma nova conta
-          </Link>
+    <LayoutAuth
+      titulo="Entrar no NexGestor"
+      subtitulo="Acesse o painel de controle de estoque"
+      rodape={<>Ainda não tem conta? <Link href="/register" className="link">Criar conta</Link></>}
+    >
+      <form onSubmit={handleLogin} className="space-y-4">
+        <Aviso tipo="erro">{error}</Aviso>
+        <div>
+          <label htmlFor="email" className="rotulo">E-mail</label>
+          <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="campo" autoComplete="email" placeholder="voce@empresa.com" required />
         </div>
-      </div>
-
-      <Footer />
-    </div>
+        <div>
+          <div className="mb-1.5 flex items-center justify-between">
+            <label htmlFor="senha" className="text-sm font-medium text-texto">Senha</label>
+            <Link href="/reset-password" className="link text-xs">Esqueci minha senha</Link>
+          </div>
+          <input id="senha" type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="campo" autoComplete="current-password" required />
+        </div>
+        <button disabled={loading} className="botao-primario w-full py-2.5">
+          <LogIn className="h-4 w-4" /> {loading ? "Entrando..." : "Entrar"}
+        </button>
+      </form>
+    </LayoutAuth>
   );
 }

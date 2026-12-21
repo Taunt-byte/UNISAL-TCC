@@ -1,13 +1,10 @@
-import Footer from "./components/Footer";
-import Navbar from "./components/Navbar";
-import { HomePage } from "./HomePage/page";
+import Pagina from "./components/Pagina";
+import HomePage from "./components/HomePage";
 
 export default function Home() {
   return (
-    <div className="min-h-screen flex flex-col bg-white text-gray-900 font-sans">
-               <Navbar />
-               <HomePage />
-              <Footer />
-    </div>
+    <Pagina cheia>
+      <HomePage />
+    </Pagina>
   );
 }

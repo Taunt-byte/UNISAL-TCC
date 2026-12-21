@@ -1,383 +1,274 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import Navbar from "../components/Navbar";
-import Footer from "../components/Footer";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { ChevronsUpDown, Eye, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import Pagina from "../components/Pagina";
+import { Aviso, CabecalhoPagina, Esqueleto, Modal, numeroBR } from "../components/ui";
+import { useAuth } from "../context/AuthContext";
+import { apiFetch, formatarMoeda } from "../lib/api";
+import { Armazem, Item, formatarData } from "../components/types";
 
-export default function ProdutosPage() {
-  const [todosProdutos, setTodosProdutos] = useState([]);
-  const [produtos, setProdutos] = useState([]);
+type Coluna = "nome" | "quantidade" | "armazem" | "custo";
 
-  const [armazens, setArmazens] = useState([]);
+function Produtos({ buscaInicial }: { buscaInicial: string }) {
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
 
-  const [busca, setBusca] = useState("");
+  const [todos, setTodos] = useState<Item[]>([]);
+  const [armazens, setArmazens] = useState<Armazem[]>([]);
+  const [erro, setErro] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  const [busca, setBusca] = useState(buscaInicial);
   const [filtroArmazem, setFiltroArmazem] = useState("");
   const [qtdMin, setQtdMin] = useState("");
   const [qtdMax, setQtdMax] = useState("");
+  const [ordem, setOrdem] = useState<{ coluna: Coluna; dir: 1 | -1 }>({ coluna: "nome", dir: 1 });
 
-  const [ordem, setOrdem] = useState({ coluna: "", direcao: "" });
+  const [detalhe, setDetalhe] = useState<Item | null>(null);
+  const [editando, setEditando] = useState<Item | null>(null);
+  const [excluindo, setExcluindo] = useState<Item | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  const [erroModal, setErroModal] = useState("");
 
-  const [detalhe, setDetalhe] = useState<any>(null);
-  const [editando, setEditando] = useState<any>(null);
+  function carregar() {
+    return apiFetch<Item[]>("/items")
+      .then(setTodos)
+      .catch((e) => setErro(e.message))
+      .finally(() => setLoading(false));
+  }
 
-  // ==========================
-  // Carregar produtos + armazéns
-  // ==========================
   useEffect(() => {
-    carregarProdutos();
-    fetch("http://localhost:4000/armazens")
-      .then((r) => r.json())
-      .then((dados) => setArmazens(dados));
+    carregar();
+    apiFetch<Armazem[]>("/armazens").then(setArmazens).catch(() => setArmazens([]));
   }, []);
 
-  function carregarProdutos() {
-    fetch("http://localhost:4000/items")
-      .then((r) => r.json())
-      .then((dados) => {
-        setTodosProdutos(dados);
-        setProdutos(dados);
+  const produtos = useMemo(() => {
+    const termo = busca.trim().toLowerCase();
+    return todos
+      .filter((p) => !termo || p.nome.toLowerCase().includes(termo))
+      .filter((p) => !filtroArmazem || p.armazem === filtroArmazem)
+      .filter((p) => qtdMin === "" || p.quantidade >= Number(qtdMin))
+      .filter((p) => qtdMax === "" || p.quantidade <= Number(qtdMax))
+      .sort((a, b) => {
+        const c = ordem.coluna;
+        if (c === "nome" || c === "armazem") return String(a[c] ?? "").localeCompare(String(b[c] ?? ""), "pt-BR") * ordem.dir;
+        return (Number(a[c] ?? 0) - Number(b[c] ?? 0)) * ordem.dir;
       });
+  }, [todos, busca, filtroArmazem, qtdMin, qtdMax, ordem]);
+
+  const ordenar = (coluna: Coluna) =>
+    setOrdem((o) => (o.coluna === coluna ? { coluna, dir: (o.dir * -1) as 1 | -1 } : { coluna, dir: 1 }));
+
+  const cabecalho = (c: Coluna, texto: string, direita = false) => (
+    <th className={`px-4 py-3 font-medium ${direita ? "text-right" : "text-left"}`}>
+      <button onClick={() => ordenar(c)} className={`inline-flex items-center gap-1 uppercase hover:text-forte ${ordem.coluna === c ? "text-forte" : ""}`}>
+        {texto}
+        {ordem.coluna === c ? <span className="text-destaque-texto">{ordem.dir === 1 ? "↑" : "↓"}</span> : <ChevronsUpDown className="h-3.5 w-3.5 opacity-40" />}
+      </button>
+    </th>
+  );
+
+  async function confirmarExclusao() {
+    if (!excluindo) return;
+    setSalvando(true);
+    try {
+      await apiFetch(`/items/${excluindo._id}`, { method: "DELETE" });
+      setExcluindo(null);
+      carregar();
+    } catch (e) {
+      setErroModal((e as Error).message);
+    } finally {
+      setSalvando(false);
+    }
   }
 
-  // ==========================
-  // Filtro automatizado
-  // ==========================
-  useEffect(() => {
-    filtrarProdutos();
-  }, [busca, filtroArmazem, qtdMin, qtdMax, ordem]);
-
-  // Função de filtro principal
-  function filtrarProdutos() {
-    let lista = [...todosProdutos];
-
-    // FILTRAR POR NOME
-    if (busca.trim() !== "") {
-      lista = lista.filter((p: any) =>
-        p.nome.toLowerCase().includes(busca.toLowerCase())
-      );
-    }
-
-    // FILTRAR POR ARMAZÉM
-    if (filtroArmazem.trim() !== "") {
-      lista = lista.filter((p: any) => p.armazem === filtroArmazem);
-    }
-
-    // QUANTIDADE MÍNIMA
-    if (qtdMin) {
-      lista = lista.filter((p: any) => p.quantidade >= Number(qtdMin));
-    }
-
-    // QUANTIDADE MÁXIMA
-    if (qtdMax) {
-      lista = lista.filter((p: any) => p.quantidade <= Number(qtdMax));
-    }
-
-    // ORDENAR
-    if (ordem.coluna !== "") {
-      lista.sort((a: any, b: any) => {
-        const dir = ordem.direcao === "asc" ? 1 : -1;
-
-        if (ordem.coluna === "nome" || ordem.coluna === "armazem") {
-          return a[ordem.coluna].localeCompare(b[ordem.coluna]) * dir;
-        }
-
-        return (a[ordem.coluna] - b[ordem.coluna]) * dir;
-      });
-    }
-
-    setProdutos(lista);
-  }
-
-  // ==========================
-  // Alternar ordenação
-  // ==========================
-  function ordenarPor(coluna: string) {
-    setOrdem((prev) => {
-      if (prev.coluna !== coluna) {
-        return { coluna, direcao: "asc" };
-      }
-      if (prev.direcao === "asc") return { coluna, direcao: "desc" };
-      return { coluna: "", direcao: "" }; // sem ordenação
-    });
-  }
-
-  // ==========================
-  // Excluir produto
-  // ==========================
-  async function excluirProduto(id: string) {
-    if (!confirm("Tem certeza que deseja excluir este produto?")) return;
-
-    await fetch(`http://localhost:4000/items/${id}`, {
-      method: "DELETE",
-    });
-
-    carregarProdutos();
-  }
-
-  // ==========================
-  // Salvar edição
-  // ==========================
-  function salvarAlteracoes(e: any) {
+  async function salvarEdicao(e: React.FormEvent) {
     e.preventDefault();
-
-    fetch(`http://localhost:4000/items/${editando._id}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(editando),
-    }).then(() => {
+    if (!editando) return;
+    setSalvando(true);
+    setErroModal("");
+    try {
+      const { nome, quantidade, custo, armazem, descricao } = editando;
+      await apiFetch(`/items/${editando._id}`, { method: "PUT", body: JSON.stringify({ nome, quantidade, custo, armazem, descricao }) });
       setEditando(null);
-      carregarProdutos();
-    });
+      carregar();
+    } catch (err) {
+      setErroModal((err as Error).message);
+    } finally {
+      setSalvando(false);
+    }
   }
 
-  // ==========================================================
-  // =========================== JSX ===========================
-  // ==========================================================
+  const fecharModais = () => {
+    setDetalhe(null);
+    setEditando(null);
+    setExcluindo(null);
+    setErroModal("");
+  };
+
   return (
-    <div className="min-h-screen bg-white text-black font-[Cambria]">
-      <Navbar />
+    <>
+      <CabecalhoPagina titulo="Produtos" subtitulo="Consulte, edite e organize os itens do estoque">
+        <Link href="/adicionarProduto" className="botao-primario"><Plus className="h-4 w-4" /> Novo produto</Link>
+      </CabecalhoPagina>
 
-      <div className="max-w-6xl mx-auto p-6">
+      {erro && <div className="mb-6"><Aviso tipo="erro">{erro}</Aviso></div>}
 
-        <h1 className="text-4xl font-bold mb-6 text-center text-purple-700">
-          Gestão de Produtos
-        </h1>
-
-        {/* ===================== FILTROS ===================== */}
-        <div className="bg-purple-100 p-5 rounded-xl shadow-md mb-6 border border-purple-300 flex flex-wrap gap-4">
-
-          <input
-            type="text"
-            placeholder="Buscar por nome..."
-            value={busca}
-            onChange={(e) => setBusca(e.target.value)}
-            className="p-2 rounded border border-purple-300 flex-1"
-          />
-
-          <select
-            value={filtroArmazem}
-            onChange={(e) => setFiltroArmazem(e.target.value)}
-            className="p-2 rounded border border-purple-300"
-          >
-            <option value="">Todos armazéns</option>
-            {armazens.map((a: any) => (
-              <option key={a._id} value={a.nome}>
-                {a.nome}
-              </option>
-            ))}
+      <div className="cartao overflow-hidden">
+        {/* FILTROS */}
+        <div className="flex flex-wrap items-center gap-3 border-b border-borda p-4">
+          <div className="relative min-w-56 flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fraco" />
+            <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nome..." className="campo pl-9" aria-label="Buscar produto" />
+          </div>
+          <select value={filtroArmazem} onChange={(e) => setFiltroArmazem(e.target.value)} className="campo w-auto" aria-label="Armazém">
+            <option value="">Todos os armazéns</option>
+            {armazens.map((a) => <option key={a._id} value={a.nome}>{a.nome}</option>)}
           </select>
-
-          <input
-            type="number"
-            placeholder="Qtd. mín."
-            value={qtdMin}
-            onChange={(e) => setQtdMin(e.target.value)}
-            className="p-2 rounded border border-purple-300 w-32"
-          />
-
-          <input
-            type="number"
-            placeholder="Qtd. máx."
-            value={qtdMax}
-            onChange={(e) => setQtdMax(e.target.value)}
-            className="p-2 rounded border border-purple-300 w-32"
-          />
+          <input type="number" min={0} placeholder="Qtd. mín." value={qtdMin} onChange={(e) => setQtdMin(e.target.value)} className="campo w-28" aria-label="Quantidade mínima" />
+          <input type="number" min={0} placeholder="Qtd. máx." value={qtdMax} onChange={(e) => setQtdMax(e.target.value)} className="campo w-28" aria-label="Quantidade máxima" />
         </div>
 
-        {/* ===================== TABELA ===================== */}
-        <div className="bg-purple-100 p-6 rounded-xl shadow-md border border-purple-300 overflow-x-auto">
-
-          <table className="w-full">
-            <thead>
-              <tr className="text-left text-purple-700 font-bold">
-
-                <th
-                  className="cursor-pointer"
-                  onClick={() => ordenarPor("nome")}
-                >
-                  Nome {ordem.coluna === "nome" && (ordem.direcao === "asc" ? "↑" : "↓")}
-                </th>
-
-                <th
-                  className="cursor-pointer"
-                  onClick={() => ordenarPor("quantidade")}
-                >
-                  Qtd. {ordem.coluna === "quantidade" && (ordem.direcao === "asc" ? "↑" : "↓")}
-                </th>
-
-                <th
-                  className="cursor-pointer"
-                  onClick={() => ordenarPor("armazem")}
-                >
-                  Armazém {ordem.coluna === "armazem" && (ordem.direcao === "asc" ? "↑" : "↓")}
-                </th>
-
-                <th>Ações</th>
+        {/* TABELA */}
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-fundo text-xs uppercase tracking-wide text-suave">
+              <tr>
+                {cabecalho("nome", "Nome")}
+                {cabecalho("armazem", "Armazém")}
+                {cabecalho("quantidade", "Qtd.", true)}
+                {cabecalho("custo", "Custo unit.", true)}
+                <th className="px-4 py-3 text-right font-medium">Ações</th>
               </tr>
             </thead>
-
-            <tbody>
-              {produtos.map((p: any) => (
-                <tr key={p._id} className="border-t border-purple-300/40">
-                  <td className="py-2">{p.nome}</td>
-                  <td>{p.quantidade}</td>
-                  <td>{p.armazem}</td>
-
-                  <td className="flex gap-3 py-2">
-
-                    <button
-                      className="bg-purple-600 text-white px-3 py-1 rounded hover:bg-purple-700 transition"
-                      onClick={() => setDetalhe(p)}
-                    >
-                      Ver
-                    </button>
-
-                    <button
-                      className="bg-yellow-500 text-black px-3 py-1 rounded hover:bg-yellow-600 transition"
-                      onClick={() => setEditando(p)}
-                    >
-                      Editar
-                    </button>
-
-                    <button
-                      className="bg-red-600 text-white px-3 py-1 rounded hover:bg-red-700 transition"
-                      onClick={() => excluirProduto(p._id)}
-                    >
-                      Excluir
-                    </button>
-
-                  </td>
-                </tr>
-              ))}
+            <tbody className="divide-y divide-borda-suave">
+              {loading ? (
+                [...Array(6)].map((_, i) => <tr key={i}><td colSpan={5} className="px-4 py-3"><Esqueleto className="h-5 w-full" /></td></tr>)
+              ) : produtos.length === 0 ? (
+                <tr><td colSpan={5} className="px-4 py-12 text-center text-fraco">Nenhum produto encontrado.</td></tr>
+              ) : (
+                produtos.map((p) => (
+                  <tr key={p._id} className="hover:bg-elevado/60">
+                    <td className="whitespace-nowrap px-4 py-3 font-medium text-forte">{p.nome}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-texto">{p.armazem || "—"}</td>
+                    <td className={`px-4 py-3 text-right tabular-nums ${p.quantidade <= 5 ? "font-semibold text-amber-600" : ""}`}>{numeroBR(p.quantidade)}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{formatarMoeda(p.custo)}</td>
+                    <td className="px-4 py-2">
+                      <div className="flex justify-end gap-1">
+                        <button onClick={() => setDetalhe(p)} title="Ver detalhes" aria-label={`Ver ${p.nome}`} className="rounded-lg p-2 text-suave hover:bg-elevado hover:text-forte"><Eye className="h-4 w-4" /></button>
+                        <button onClick={() => setEditando({ ...p })} title="Editar" aria-label={`Editar ${p.nome}`} className="rounded-lg p-2 text-suave hover:bg-elevado hover:text-forte"><Pencil className="h-4 w-4" /></button>
+                        {isAdmin && (
+                          <button onClick={() => setExcluindo(p)} title="Excluir" aria-label={`Excluir ${p.nome}`} className="rounded-lg p-2 text-suave hover:bg-red-50 hover:text-red-600"><Trash2 className="h-4 w-4" /></button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
+        <div className="border-t border-borda px-4 py-3 text-sm text-suave">{produtos.length} de {todos.length} produtos</div>
       </div>
 
-      <Footer />
+      {/* DETALHES */}
+      <Modal titulo="Detalhes do produto" aberto={!!detalhe} onFechar={fecharModais}>
+        {detalhe && (
+          <>
+            <dl className="divide-y divide-borda-suave text-sm">
+              {[
+                ["Nome", detalhe.nome],
+                ["Armazém", detalhe.armazem || "—"],
+                ["Quantidade", numeroBR(detalhe.quantidade)],
+                ["Custo unitário", formatarMoeda(detalhe.custo)],
+                ["Valor em estoque", formatarMoeda((detalhe.custo || 0) * detalhe.quantidade)],
+                ["Chegada", formatarData(detalhe.dataChegada)],
+                ["Descrição", detalhe.descricao || "—"],
+              ].map(([k, v]) => (
+                <div key={k} className="flex justify-between gap-4 py-2.5">
+                  <dt className="text-suave">{k}</dt>
+                  <dd className="text-right font-medium text-forte">{v}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="mt-6 flex justify-end"><button onClick={fecharModais} className="botao-secundario">Fechar</button></div>
+          </>
+        )}
+      </Modal>
 
-      {/* ============== MODAL DE DETALHES ============== */}
-      {detalhe && (
-        <div className="fixed inset-0 bg-black/60 flex items-center justify-center p-6">
-          <div className="bg-purple-100 p-6 rounded-xl w-full max-w-md border border-purple-300 text-black">
-            <h2 className="text-2xl font-bold text-purple-700 mb-4">
-              Detalhes do Produto
-            </h2>
-
-            <p><strong>Nome:</strong> {detalhe.nome}</p>
-            <p><strong>Quantidade:</strong> {detalhe.quantidade}</p>
-            <p><strong>Descrição:</strong> {detalhe.descricao}</p>
-            <p><strong>Armazém:</strong> {detalhe.armazem}</p>
-            <p><strong>Custo:</strong> R$ {detalhe.custo}</p>
-
-            <button
-              className="mt-6 bg-purple-600 text-white px-4 py-2 rounded hover:bg-purple-700 transition"
-              onClick={() => setDetalhe(null)}
-            >
-              Fechar
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* ============== MODAL DE EDIÇÃO ============== */}
-      {editando && (
-        <div className="fixed inset-0 bg-black/60 flex items-center justify-center p-6">
-          <form
-            onSubmit={salvarAlteracoes}
-            className="bg-purple-100 p-6 text-black rounded-xl border border-purple-300 w-full max-w-lg flex flex-col gap-4"
-          >
-            <h2 className="text-2xl font-bold text-purple-700">
-              Editar Produto
-            </h2>
-
-            <label>
-              Nome:
-              <input
-                className="w-full p-2 rounded border border-purple-400"
-                value={editando.nome}
-                onChange={(e) =>
-                  setEditando({ ...editando, nome: e.target.value })
-                }
-              />
-            </label>
-
-            <label>
-              Quantidade:
-              <input
-                type="number"
-                className="w-full p-2 rounded border border-purple-400"
-                value={editando.quantidade}
-                onChange={(e) =>
-                  setEditando({
-                    ...editando,
-                    quantidade: Number(e.target.value),
-                  })
-                }
-              />
-            </label>
-
-            <label>
-              Custo:
-              <input
-                type="number"
-                className="w-full p-2 rounded border border-purple-400"
-                value={editando.custo}
-                onChange={(e) =>
-                  setEditando({ ...editando, custo: Number(e.target.value) })
-                }
-              />
-            </label>
-
-            <label>
-              Armazém:
-              <select
-                className="w-full p-2 rounded border border-purple-400"
-                value={editando.armazem}
-                onChange={(e) =>
-                  setEditando({ ...editando, armazem: e.target.value })
-                }
-              >
-                <option value="">Selecione...</option>
-                {armazens.map((a: any) => (
-                  <option key={a._id} value={a.nome}>
-                    {a.nome}
-                  </option>
-                ))}
+      {/* EDIÇÃO */}
+      <Modal titulo="Editar produto" aberto={!!editando} onFechar={fecharModais}>
+        {editando && (
+          <form onSubmit={salvarEdicao} className="space-y-4">
+            <Aviso tipo="erro">{erroModal}</Aviso>
+            <div>
+              <label htmlFor="e-nome" className="rotulo">Nome</label>
+              <input id="e-nome" required className="campo" value={editando.nome} onChange={(e) => setEditando({ ...editando, nome: e.target.value })} />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label htmlFor="e-qtd" className="rotulo">Quantidade</label>
+                <input id="e-qtd" type="number" min={0} required className="campo" value={editando.quantidade} onChange={(e) => setEditando({ ...editando, quantidade: Number(e.target.value) })} />
+              </div>
+              <div>
+                <label htmlFor="e-custo" className="rotulo">Custo unitário (R$)</label>
+                <input id="e-custo" type="number" min={0} step="0.01" className="campo" value={editando.custo ?? 0} onChange={(e) => setEditando({ ...editando, custo: Number(e.target.value) })} />
+              </div>
+            </div>
+            <div>
+              <label htmlFor="e-arm" className="rotulo">Armazém</label>
+              <select id="e-arm" className="campo" value={editando.armazem ?? ""} onChange={(e) => setEditando({ ...editando, armazem: e.target.value })}>
+                <option value="">Sem armazém</option>
+                {armazens.map((a) => <option key={a._id} value={a.nome}>{a.nome}</option>)}
               </select>
-            </label>
-
-            <label>
-              Descrição:
-              <textarea
-                rows={4}
-                className="w-full p-2 rounded border border-purple-400"
-                value={editando.descricao}
-                onChange={(e) =>
-                  setEditando({ ...editando, descricao: e.target.value })
-                }
-              />
-            </label>
-
-            <div className="flex gap-3 mt-3">
-              <button
-                type="button"
-                onClick={() => setEditando(null)}
-                className="bg-gray-600 text-white px-4 py-2 rounded"
-              >
-                Cancelar
-              </button>
-
-              <button
-                type="submit"
-                className="bg-green-600 text-white px-4 py-2 rounded font-bold hover:bg-green-700 transition"
-              >
-                Salvar
-              </button>
+            </div>
+            <div>
+              <label htmlFor="e-desc" className="rotulo">Descrição</label>
+              <textarea id="e-desc" rows={3} className="campo resize-none" value={editando.descricao ?? ""} onChange={(e) => setEditando({ ...editando, descricao: e.target.value })} />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={fecharModais} className="botao-secundario">Cancelar</button>
+              <button type="submit" disabled={salvando} className="botao-primario">{salvando ? "Salvando..." : "Salvar alterações"}</button>
             </div>
           </form>
-        </div>
-      )}
-    </div>
+        )}
+      </Modal>
+
+      {/* EXCLUSÃO */}
+      <Modal titulo="Excluir produto" aberto={!!excluindo} onFechar={fecharModais}>
+        {excluindo && (
+          <>
+            <Aviso tipo="erro">{erroModal}</Aviso>
+            <p className="text-sm text-texto">
+              Tem certeza que deseja excluir <strong className="text-forte">{excluindo.nome}</strong>
+              {excluindo.armazem ? ` (${excluindo.armazem})` : ""}? O histórico de movimentações é mantido, mas o produto sai do estoque.
+            </p>
+            <div className="mt-6 flex justify-end gap-2">
+              <button onClick={fecharModais} className="botao-secundario">Cancelar</button>
+              <button onClick={confirmarExclusao} disabled={salvando} className="botao-perigo"><Trash2 className="h-4 w-4" /> {salvando ? "Excluindo..." : "Excluir"}</button>
+            </div>
+          </>
+        )}
+      </Modal>
+    </>
+  );
+}
+
+// A busca da barra superior chega como ?busca=... (a key recria a lista a cada nova busca)
+function ComBusca() {
+  const busca = useSearchParams().get("busca") ?? "";
+  return <Produtos key={busca} buscaInicial={busca} />;
+}
+
+export default function ProdutosPage() {
+  return (
+    <Pagina protegido>
+      <Suspense fallback={null}>
+        <ComBusca />
+      </Suspense>
+    </Pagina>
   );
 }

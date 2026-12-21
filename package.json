@@ -1,0 +1,16 @@
+{
+  "name": "nexgestor",
+  "private": true,
+  "description": "NexGestor - TCC UNISAL (atalhos para rodar back-end e front-end juntos)",
+  "scripts": {
+    "instalar": "npm install && npm install --prefix BackEnd && npm install --prefix FrontEnd",
+    "dev": "concurrently -k -n API,WEB -c magenta,cyan \"npm run dev --prefix BackEnd\" \"npm run dev --prefix FrontEnd\"",
+    "seed": "npm run seed --prefix BackEnd",
+    "build": "npm run build --prefix FrontEnd",
+    "start": "concurrently -k -n API,WEB -c magenta,cyan \"npm start --prefix BackEnd\" \"npm start --prefix FrontEnd\"",
+    "reset": "npm run reset --prefix BackEnd"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
+}
